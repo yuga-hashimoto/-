@@ -39,6 +39,9 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: failure()
         with: { name: e2e-failure, path: test-results }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: screens, path: screens, if-no-files-found: ignore }
 
   web:
     name: ブラウザ版

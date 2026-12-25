@@ -87,8 +87,8 @@ const PLAY: Record<string, (page: Page) => Promise<void>> = {
   },
 };
 
-/** 出題中のゲームを見分けて1問遊び、点数を返す */
-export async function playRound(page: Page): Promise<number> {
+/** 出題中のゲームを見分けて1問遊び、点数を返す。look は、輪を置く場面と答え合わせの場面で呼ばれる */
+export async function playRound(page: Page, look?: (scene: 'ring' | 'reveal') => Promise<void>): Promise<number> {
   const name = (await page.locator('.play-head > b').textContent())!;
   const start = button(page, 'はじめる');
   if (await start.isVisible()) await start.click();
@@ -99,6 +99,7 @@ export async function playRound(page: Page): Promise<number> {
   const slider = page.getByLabel('自信の輪の大きさ');
   await slider.focus();
   for (let i = 0; i < 40; i++) await page.keyboard.press('ArrowLeft');
+  await look?.('ring');
   await button(page, /この輪で勝負/).click();
   const next = page.locator('.verdict .btn');
   await expect(next).toBeEnabled({ timeout: 6000 });
@@ -106,6 +107,7 @@ export async function playRound(page: Page): Promise<number> {
   expect(points).toBeGreaterThanOrEqual(0);
   expect(points).toBeLessThanOrEqual(100);
   await expect(page.locator('.verdict')).not.toContainText(/NaN|undefined|Infinity/);
+  await look?.('reveal');
   await next.click();
   return points;
 }

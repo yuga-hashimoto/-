@@ -16,7 +16,7 @@ export function Welcome() {
         </p>
         <ol className="steps">
           <li>
-            <svg viewBox="0 0 60 60" aria-hidden="true">
+            <svg width="64" height="64" viewBox="0 0 60 60" aria-hidden="true">
               <circle cx="30" cy="30" r="12" fill="var(--pink)" />
             </svg>
             <div>
@@ -25,7 +25,7 @@ export function Welcome() {
             </div>
           </li>
           <li>
-            <svg viewBox="0 0 60 60" aria-hidden="true">
+            <svg width="64" height="64" viewBox="0 0 60 60" aria-hidden="true">
               <circle cx="30" cy="30" r="25" fill="var(--yellow)" />
               <circle cx="30" cy="30" r="12" fill="var(--pink)" />
             </svg>
@@ -35,7 +35,7 @@ export function Welcome() {
             </div>
           </li>
           <li>
-            <svg viewBox="0 0 60 60" aria-hidden="true">
+            <svg width="64" height="64" viewBox="0 0 60 60" aria-hidden="true">
               <circle cx="30" cy="30" r="25" fill="var(--yellow)" />
               <g className="plates">
                 <circle cx="30" cy="30" r="12" fill="var(--pink)" />

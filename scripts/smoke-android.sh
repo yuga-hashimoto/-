@@ -4,12 +4,9 @@ set -euo pipefail
 app=io.github.yugahashimoto.zuretore
 mkdir -p smoke
 
-# $1 の文字が画面に出るまで待ち、その中心座標を返す
-find_text() {
-  for _ in $(seq 40); do
-    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-    adb pull -q /sdcard/ui.xml smoke/ui.xml >/dev/null 2>&1 || true
-    pos=$(python3 - "$1" <<'PY'
+# 画面の部品のうち $1 を含むものの中心座標を返す(なければ何も返さない)
+center_of() {
+  python3 - "$1" <<'PY'
 import re, sys
 try: xml = open('smoke/ui.xml', encoding='utf8').read()
 except OSError: sys.exit()
@@ -19,8 +16,22 @@ for node in re.findall(r'<node [^>]*>', xml):
         print((x0 + x1) // 2, (y0 + y1) // 2)
         break
 PY
-)
+}
+
+# $1 の文字が画面に出るまで待ち、その中心座標を返す
+find_text() {
+  for _ in $(seq 40); do
+    rm -f smoke/ui.xml
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb pull -q /sdcard/ui.xml smoke/ui.xml >/dev/null 2>&1 || true
+    pos=$(center_of "$1")
     if [ -n "$pos" ]; then echo "$pos"; return; fi
+    # 起動直後のエミュレーターは、ホーム画面などが「応答していません」を出してアプリを覆うことがある。
+    # このアプリ以外の警告なら「待つ」を押して閉じる
+    if [ -n "$(center_of "isn't responding")" ] && [ -z "$(center_of 'ズレトレ isn')" ]; then
+      wait_pos=$(center_of 'resource-id="android:id/aerr_wait"')
+      [ -z "$wait_pos" ] || adb shell input tap $wait_pos >&2
+    fi
     sleep 2
   done
   echo "画面に「$1」が出ません" >&2
