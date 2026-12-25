@@ -1,7 +1,10 @@
 name: リリース
 
-# v1.2.3 の形のタグを push すると、テスト → ビルド → GitHub Release の公開まで行う
+# テスト → ビルド → GitHub Release の公開まで行う。始め方は2つ
+#   - GitHub の画面の Actions → リリース → Run workflow(main を選ぶ。版は package.json から決まる)
+#   - v1.2.3 の形のタグを push する
 on:
+  workflow_dispatch:
   push:
     tags: ['v*']
 
@@ -27,9 +30,13 @@ jobs:
       - name: GitHub Release を作る
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
         run: |
           v=$(node -p "require('./package.json').version")
-          test "$TAG" = "v$v" || { echo "::error::タグ $TAG と package.json の版 $v が違います"; exit 1; }
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            test "$GITHUB_REF_NAME" = "v$v" || { echo "::error::タグ $GITHUB_REF_NAME と package.json の版 $v が違います"; exit 1; }
+          else
+            test "$GITHUB_REF_NAME" = main || { echo "::error::Run workflow は main を選んで実行してください"; exit 1; }
+          fi
           (cd out && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
-          gh release create "$TAG" out/* --verify-tag --title "ズレトレ $v" --notes-file "docs/releases/$v.md"
+          # タグがまだ無いとき(画面から実行したとき)は、このコミットに作られる。同じ版の Release があれば失敗する
+          gh release create "v$v" out/* --target "$GITHUB_SHA" --title "ズレトレ $v" --notes-file "docs/releases/$v.md"
