@@ -214,18 +214,19 @@ test('毎日のお知らせは、アプリ版の設定にだけ出て、はじ�
   await expect(page.getByRole('switch')).toHaveCount(3);
 
   // アプリ版のふりをする(プラグインはブラウザ用の実装で動く)
-  await page.addInitScript(() => Object.assign(window, { CapacitorCustomPlatform: { name: 'test', plugins: {} } }));
+  await page.addInitScript(() => Object.assign(window, { CapacitorCustomPlatform: { name: 'android', plugins: {} } }));
   await page.reload();
   const toggle = page.getByRole('switch', { name: /毎日のお知らせ/ });
   await expect(toggle).not.toBeChecked();
   await context.grantPermissions(['notifications']);
   await toggle.click();
   await expect(toggle).toBeChecked();
-  await page.getByLabel('知らせる時刻').fill('07:30');
+  await page.getByLabel(/^知らせる時刻/).fill('07:30');
+  await expect(page.getByText('1時間ほど遅れることがあります')).toBeVisible();
   await page.screenshot({ path: `screens/${test.info().project.name}/settings-reminder.png` });
   expect((await save(page)).settings.reminder).toBe('07:30');
   await toggle.click();
-  await expect(page.getByLabel('知らせる時刻')).toHaveCount(0);
+  await expect(page.getByLabel(/^知らせる時刻/)).toHaveCount(0);
   expect((await save(page)).settings.reminder).toBeNull();
 });
 

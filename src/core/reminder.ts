@@ -55,7 +55,7 @@ async function replace(): Promise<void> {
       title: 'きょうの絵が届いています',
       body: '5問こたえると刷り上がります。約3分です。',
       channelId: CHANNEL,
-      // 数分ずれても困らないので、正確なアラームの権限は使わない
+      // 1時間ほど遅れることはあるが、日課の知らせのために正確なアラームの権限までは求めない
       isExactNotification: false,
       schedule: { at, allowWhileIdle: true },
     })),

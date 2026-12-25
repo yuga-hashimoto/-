@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { buzz } from '../core/haptics';
 import { sfx } from '../core/audio';
 import { askReminder, canRemind, syncReminder } from '../core/reminder';
@@ -44,7 +45,10 @@ function Reminder() {
       </label>
       {reminder !== null && (
         <label className="time">
-          <span>知らせる時刻</span>
+          <span>
+            <b>知らせる時刻</b>
+            {Capacitor.getPlatform() === 'android' && <small>電池を節約するため、1時間ほど遅れることがあります</small>}
+          </span>
           <input type="time" value={reminder} onChange={(e) => e.target.value && set(e.target.value)} />
         </label>
       )}
