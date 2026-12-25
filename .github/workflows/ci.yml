@@ -1,0 +1,144 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  # release.yml からも、同じ手順でテストとビルドを行う
+  workflow_call:
+    secrets:
+      ANDROID_KEYSTORE_BASE64: { required: false }
+      ANDROID_KEYSTORE_PASSWORD: { required: false }
+      ANDROID_KEY_ALIAS: { required: false }
+      ANDROID_KEY_PASSWORD: { required: false }
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: テスト
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium webkit
+      - name: ブラウザで通しプレイ(Android Chrome 相当 / iPhone Safari 相当)
+        run: npm run e2e -- --trace on-first-retry
+        env: { E2E_WEBKIT: '1' }
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with: { name: e2e-failure, path: test-results }
+
+  web:
+    name: ブラウザ版
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - run: cd dist && zip -qr "../zuretore-$(node -p "require('../package.json').version")-web.zip" .
+      - uses: actions/upload-artifact@v7
+        with: { name: release-web, path: '*-web.zip', if-no-files-found: error }
+
+  android:
+    name: Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: npm }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v6
+      - run: npm ci
+      - run: npm run sync android
+      - name: ストア用の鍵を用意(Secrets があるときだけ)
+        if: env.KEYSTORE != ''
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          printf '%s' "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          {
+            echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/release.keystore"
+            echo "ANDROID_KEYSTORE_PASSWORD=$STORE_PASSWORD"
+            echo "ANDROID_KEY_ALIAS=$KEY_ALIAS"
+            echo "ANDROID_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+      - run: ./gradlew assembleRelease bundleRelease --console=plain
+        working-directory: android
+      - name: ファイル名に版番号をつける
+        run: |
+          v=$(node -p "require('./package.json').version")
+          mkdir out
+          cp android/app/build/outputs/apk/release/app-release.apk "out/zuretore-$v.apk"
+          cp android/app/build/outputs/bundle/release/app-release.aab "out/zuretore-$v.aab"
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs "out/zuretore-$v.apk"
+      - uses: actions/upload-artifact@v7
+        with: { name: release-android, path: out, if-no-files-found: error }
+      - name: エミュレーターを速くする
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: 実際にインストールして起動を確かめる
+        uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: bash scripts/smoke-android.sh out/*.apk
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: smoke-android, path: smoke, if-no-files-found: ignore }
+
+  ios:
+    name: iOS
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npm run sync ios
+      - name: ビルド(シミュレーター用と、未署名の実機用)
+        run: |
+          v=$(node -p "require('./package.json').version")
+          mkdir out
+          for sdk in iphonesimulator iphoneos; do
+            xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk $sdk \
+              -derivedDataPath "$RUNNER_TEMP/dd" MARKETING_VERSION="$v" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+              CODE_SIGNING_ALLOWED=NO -quiet build
+          done
+          products="$RUNNER_TEMP/dd/Build/Products"
+          mkdir Payload
+          cp -R "$products/Release-iphoneos/App.app" Payload/
+          zip -qry "out/zuretore-$v-ios-unsigned.ipa" Payload
+          (cd "$products/Release-iphonesimulator" && zip -qry "$GITHUB_WORKSPACE/out/zuretore-$v-ios-simulator.zip" App.app)
+          echo "SIM_APP=$products/Release-iphonesimulator/App.app" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v7
+        with: { name: release-ios, path: out, if-no-files-found: error }
+      - name: シミュレーターで起動を確かめる
+        run: bash scripts/smoke-ios.sh "$SIM_APP"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: smoke-ios, path: smoke, if-no-files-found: ignore }
