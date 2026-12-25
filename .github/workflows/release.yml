@@ -2,6 +2,7 @@ name: リリース
 
 # main に入るたびにテストとビルドを行い、package.json の版がまだ公開されていなければ GitHub Release に出す。
 # つまり、版を上げた変更を main に入れるだけで公開される。版が同じなら、テストとビルドだけで終わる。
+# iOS は GitHub の Mac の空き待ちで始まらないことがあるので、APK などを先に出し、できしだい同じ Release に足す。
 # 手で始めたいときは、Actions → リリース → Run workflow か、v1.2.3 の形のタグの push でもよい
 on:
   workflow_dispatch:
@@ -17,6 +18,17 @@ jobs:
     uses: ./.github/workflows/ci.yml
     secrets: inherit
 
+  ios:
+    name: iOS
+    uses: ./.github/workflows/ios.yml
+
+  # Mac が15分割り当てられないと、GitHub がジョブを打ち切る。そのときだけ、もう1回並び直す
+  ios-again:
+    name: iOS(並び直し)
+    needs: ios
+    if: ${{ !cancelled() && needs.ios.result == 'cancelled' }}
+    uses: ./.github/workflows/ios.yml
+
   publish:
     name: 公開
     needs: build
@@ -24,11 +36,14 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+    outputs:
+      released: ${{ steps.release.outputs.released }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with: { pattern: release-*, path: out, merge-multiple: true }
       - name: GitHub Release を作る
+        id: release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -45,3 +60,26 @@ jobs:
           (cd out && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
           # タグがまだ無ければ、このコミットに作られる。同じ版の Release があれば失敗する
           gh release create "v$v" out/* --target "$GITHUB_SHA" --title "ズレトレ $v" --notes-file "docs/releases/$v.md"
+          echo "released=v$v" >> "$GITHUB_OUTPUT"
+
+  publish-ios:
+    name: iOS を足す
+    needs: [publish, ios, ios-again]
+    if: ${{ !cancelled() && needs.publish.outputs.released && (needs.ios.result == 'success' || needs.ios-again.result == 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { name: ios-app, path: out }
+      - name: Release に足す
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.publish.outputs.released }}
+        run: |
+          gh release download "$TAG" --pattern SHA256SUMS.txt
+          (cd out && sha256sum *) >> SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          gh release upload "$TAG" out/* SHA256SUMS.txt --clobber
