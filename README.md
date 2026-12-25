@@ -45,12 +45,10 @@ open ios/App/App.xcodeproj    # macOS と Xcode が必要
 
 ## リリース
 
-`package.json` の `version` を上げ、`docs/releases/<版>.md` を書いて `main` に入れます。そのあと、どちらかで公開します。
+1. `package.json` の `version` を上げ、`docs/releases/<版>.md` に変更点を書く
+2. その変更を `main` に入れる
 
-- GitHub の画面: **Actions → リリース → Run workflow**(ブランチは `main`)
-- 手元のターミナル: `git tag v1.0.1 && git push origin v1.0.1`
-
-GitHub Actions がテスト → ビルド → エミュレーターでの起動確認を行い、すべて通ると Release に APK・AAB・IPA・ブラウザ版を公開します。
+あとは自動です。GitHub Actions がテスト → ビルド → エミュレーターでの起動確認を行い、すべて通ると Release に APK・AAB・IPA・ブラウザ版を公開します。版を上げていない変更では、テストとビルドだけを行います。
 
 ### ブラウザ版の公開
 

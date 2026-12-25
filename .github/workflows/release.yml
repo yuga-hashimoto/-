@@ -1,11 +1,12 @@
 name: リリース
 
-# テスト → ビルド → GitHub Release の公開まで行う。始め方は2つ
-#   - GitHub の画面の Actions → リリース → Run workflow(main を選ぶ。版は package.json から決まる)
-#   - v1.2.3 の形のタグを push する
+# main に入るたびにテストとビルドを行い、package.json の版がまだ公開されていなければ GitHub Release に出す。
+# つまり、版を上げた変更を main に入れるだけで公開される。版が同じなら、テストとビルドだけで終わる。
+# 手で始めたいときは、Actions → リリース → Run workflow か、v1.2.3 の形のタグの push でもよい
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     tags: ['v*']
 
 permissions:
@@ -37,6 +38,10 @@ jobs:
           else
             test "$GITHUB_REF_NAME" = main || { echo "::error::Run workflow は main を選んで実行してください"; exit 1; }
           fi
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF_TYPE" = branch ] && gh release view "v$v" --json tagName >/dev/null 2>&1; then
+            echo "::notice::v$v は公開済みです。次を出すときは package.json の版を上げてください"
+            exit 0
+          fi
           (cd out && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
-          # タグがまだ無いとき(画面から実行したとき)は、このコミットに作られる。同じ版の Release があれば失敗する
+          # タグがまだ無ければ、このコミットに作られる。同じ版の Release があれば失敗する
           gh release create "v$v" out/* --target "$GITHUB_SHA" --title "ズレトレ $v" --notes-file "docs/releases/$v.md"
