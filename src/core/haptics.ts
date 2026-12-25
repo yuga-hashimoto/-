@@ -4,6 +4,9 @@ import { getSave } from './store';
 
 const native = Capacitor.isNativePlatform();
 
+/** 振動を出せるか。iPhone のブラウザには振動のしくみがない */
+export const canBuzz = native || 'vibrate' in navigator;
+
 export function buzz(strength: 'light' | 'medium' | 'heavy' = 'medium'): void {
   if (!getSave().settings.haptics) return;
   if (native) {
@@ -11,7 +14,6 @@ export function buzz(strength: 'light' | 'medium' | 'heavy' = 'medium'): void {
     void Haptics.impact({ style }).catch(() => {});
     return;
   }
-  // iOS の Safari には振動 API がない
   navigator.vibrate?.({ light: 12, medium: 28, heavy: 55 }[strength]);
 }
 

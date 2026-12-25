@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
-import type { GameId } from '../games/ids';
+import { GAME_IDS, type GameId } from '../games/ids';
 import type { Trial } from './stats';
 
 export interface DailyTrial {
@@ -17,6 +17,8 @@ export interface Settings {
   haptics: boolean;
   /** 色を見分けにくい人向けに、色のゲームを日替わりから外す */
   skipColor: boolean;
+  /** 毎日のお知らせの時刻('20:00')。null なら知らせない。アプリ版だけ */
+  reminder: string | null;
 }
 
 export interface Save {
@@ -25,8 +27,13 @@ export interface Save {
   trials: Trial[];
   levels: Partial<Record<GameId, number>>;
   daily: Record<string, DailyTrial[]>;
+  /** ゲームごとの「ピタリ!」の通算。古い記録を捨てても減らないよう、別に数える */
+  pita: Partial<Record<GameId, number>>;
   settings: Settings;
 }
+
+/** まだ1問も答えていない日 */
+export const NO_TRIALS: DailyTrial[] = [];
 
 const KEY = 'zuretore-save';
 const PER_GAME = 200;
@@ -37,8 +44,17 @@ export const emptySave = (): Save => ({
   trials: [],
   levels: {},
   daily: {},
-  settings: { sound: true, haptics: true, skipColor: false },
+  pita: {},
+  settings: { sound: true, haptics: true, skipColor: false, reminder: null },
 });
+
+/** 読めない記録が1つ混ざっただけで、画面が作れなくなるのを防ぐ */
+const readable = (t: Partial<Trial> | null) => !!t && GAME_IDS.includes(t.g as GameId) && [t.gap, t.ring, t.score].every(Number.isFinite);
+
+function readableDays(daily: unknown): Save['daily'] {
+  if (!daily || typeof daily !== 'object') return {};
+  return Object.fromEntries(Object.entries(daily).filter(([k, t]) => /^\d{4}-\d\d-\d\d$/.test(k) && Array.isArray(t) && t.every(readable)));
+}
 
 export function parseSave(raw: string | null): Save {
   const base = emptySave();
@@ -49,9 +65,10 @@ export function parseSave(raw: string | null): Save {
     return {
       ...base,
       ...d,
-      trials: Array.isArray(d.trials) ? d.trials : [],
+      trials: Array.isArray(d.trials) ? d.trials.filter(readable) : [],
       levels: d.levels ?? {},
-      daily: d.daily ?? {},
+      daily: readableDays(d.daily),
+      pita: d.pita ?? {},
       settings: { ...base.settings, ...d.settings },
     };
   } catch {

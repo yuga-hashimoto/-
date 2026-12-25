@@ -24,11 +24,12 @@ export function Stage({ scene, phase, ring, onRing, onDark }: Props) {
   });
 
   useEffect(() => {
-    const el = canvas.current!;
+    // 片づけのあとに大きさの知らせが届くことがあるので、ref ではなく要素そのものを持っておく
+    const [frame, el] = [box.current!, canvas.current!];
     const g = el.getContext('2d') as G;
     let scale = 1;
     const fit = () => {
-      const r = box.current!.getBoundingClientRect();
+      const r = frame.getBoundingClientRect();
       const css = Math.min(r.width / W, r.height / H);
       const dpr = Math.min(3, devicePixelRatio || 1);
       el.style.width = `${W * css}px`;
@@ -38,7 +39,7 @@ export function Stage({ scene, phase, ring, onRing, onDark }: Props) {
       scale = css * dpr;
     };
     const ro = new ResizeObserver(fit);
-    ro.observe(box.current!);
+    ro.observe(frame);
     fit();
     let raf = 0;
     let wasDark: boolean | null = null;

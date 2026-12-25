@@ -105,8 +105,21 @@ export function GameIcon({ id, size = 48, shift = 1.5 }: { id: GameId; size?: nu
   );
 }
 
+/** レベルと、次のレベルまでの進みぐあい */
+export function LevelBar({ level }: { level: number }) {
+  return (
+    <span className="level" role="img" aria-label={`レベル${Math.floor(level)}`}>
+      <i>Lv.{Math.floor(level)}</i>
+      <i className="bar">
+        <i style={{ width: `${level >= 10 ? 100 : (level % 1) * 100}%` }} />
+      </i>
+    </span>
+  );
+}
+
 const TABS = [
   ['', 'あそぶ'],
+  ['prints', '作品集'],
   ['manual', 'トリセツ'],
   ['settings', '設定'],
 ] as const;

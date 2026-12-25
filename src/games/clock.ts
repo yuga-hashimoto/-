@@ -67,6 +67,7 @@ export const clock: GameDef = {
     };
     return {
       dark: running,
+      busy: running,
       start: () => host.prompt('画面をタップするとスタート'),
       down: tap,
       key: tap,

@@ -1,6 +1,6 @@
 {
   "name": "zuretore",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "感覚の「ズレ」と「自信」をきたえる新感覚脳トレ",
@@ -23,6 +23,7 @@
     "@capacitor/core": "^9.2.1",
     "@capacitor/filesystem": "^9.0.0",
     "@capacitor/haptics": "^9.0.0",
+    "@capacitor/local-notifications": "^9.0.1",
     "@capacitor/preferences": "^9.0.3",
     "@capacitor/share": "^9.0.3",
     "react": "^19.3.1",

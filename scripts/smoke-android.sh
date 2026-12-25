@@ -50,5 +50,26 @@ pos=$(find_text 'はじめる')
 adb shell input tap $pos
 find_text 'ここで切る' >/dev/null
 adb exec-out screencap -p > smoke/2-play.png
+
+# 毎日のお知らせを入れると、端末に予約が入ることを確かめる
+adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
+tap() { pos=$(find_text "$1"); adb shell input tap $pos; }
+tap 'やめる'
+tap '説明をとばす'
+tap '設定'
+tap '毎日のお知らせ'
+find_text '知らせる時刻' >/dev/null
+adb exec-out screencap -p > smoke/3-settings.png
+for _ in $(seq 10); do
+  adb shell dumpsys alarm > smoke/alarm.txt
+  alarms=$(grep -c "Alarm{.*$app" smoke/alarm.txt || true)
+  [ "$alarms" -eq 0 ] || break
+  sleep 1
+done
+echo "お知らせの予約: ${alarms}件"
+[ "$alarms" -gt 0 ]
+tap '作品集'
+find_text 'まだ刷っていない絵' >/dev/null
+adb exec-out screencap -p > smoke/4-prints.png
 adb shell pidof "$app"
 echo "起動を確認しました"
