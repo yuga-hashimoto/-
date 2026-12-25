@@ -7,3 +7,5 @@ playwright-report
 *.log
 *.keystore
 !android/app/sideload.keystore
+screens
+smoke
