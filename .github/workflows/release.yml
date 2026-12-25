@@ -1,0 +1,35 @@
+name: リリース
+
+# v1.2.3 の形のタグを push すると、テスト → ビルド → GitHub Release の公開まで行う
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    uses: ./.github/workflows/ci.yml
+    secrets: inherit
+
+  publish:
+    name: 公開
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { pattern: release-*, path: out, merge-multiple: true }
+      - name: GitHub Release を作る
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          v=$(node -p "require('./package.json').version")
+          test "$TAG" = "v$v" || { echo "::error::タグ $TAG と package.json の版 $v が違います"; exit 1; }
+          (cd out && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          gh release create "$TAG" out/* --verify-tag --title "ズレトレ $v" --notes-file "docs/releases/$v.md"
