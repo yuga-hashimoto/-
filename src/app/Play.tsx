@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { DAILY_COUNT, DAILY_LEVELS, dailyGames, dailySeed, dateKey } from '../core/daily';
+import { isDone, isPita, pitaCount } from '../core/records';
+import { syncReminder } from '../core/reminder';
 import { nextLevel } from '../core/scoring';
-import { appendTrial, excludedGames, getSave, levelOf, update, useSave } from '../core/store';
+import { NO_TRIALS, appendTrial, excludedGames, getSave, levelOf, update, useSave } from '../core/store';
 import { GAMES } from '../games';
 import type { GameId } from '../games/ids';
+import { PrintView } from './PrintView';
 import { Result } from './Result';
 import { Round, type RoundResult } from './Round';
 import { go } from './router';
@@ -15,16 +18,20 @@ const TRY_SEED = 20;
 interface Props {
   kind: 'daily' | 'try' | GameId;
   query: URLSearchParams;
+  /** 作品集から、前の日の絵を刷るとき */
+  date?: string;
 }
 
 const randomSeed = () => Math.floor(Math.random() * 2 ** 32);
 
-export function Play({ kind, query }: Props) {
+export function Play({ kind, query, date }: Props) {
   const save = useSave();
   const daily = kind === 'daily';
   const trial = kind === 'try';
   // 日付をまたいで遊んでも、始めた日の問題として最後まで続ける
-  const [today] = useState(() => dateKey(new Date()));
+  const [today] = useState(() => date ?? dateKey(new Date()));
+  const past = date !== undefined;
+  const exit = () => go(past ? 'prints' : '');
   const [setNo, setSetNo] = useState(0);
   const [index, setIndex] = useState(() => (daily ? (getSave().daily[today]?.length ?? 0) : 0));
   const [results, setResults] = useState<RoundResult[]>([]);
@@ -61,7 +68,9 @@ export function Play({ kind, query }: Props) {
       <Result
         kind={kind}
         date={today}
-        trials={daily ? (save.daily[today] ?? []) : results}
+        past={past}
+        fresh={results.length > 0}
+        trials={daily ? (save.daily[today] ?? NO_TRIALS) : results}
         startLevel={startLevel}
         onAgain={() => {
           setResults([]);
@@ -91,16 +100,22 @@ export function Play({ kind, query }: Props) {
       daily: daily
         ? { ...s.daily, [today]: [...(s.daily[today] ?? []), { g: r.g, gap: r.gap, ring: r.ring, score: r.score, caught: r.caught }] }
         : s.daily,
+      pita: isPita(r.g, r.gap) ? { ...s.pita, [r.g]: pitaCount(s, r.g) + 1 } : s.pita,
     }));
+    if (daily && isDone(getSave().daily[today])) {
+      void syncReminder();
+      // 作品集を、ブラウザの都合で消されないよう頼んでおく。Firefox は確認の窓を出すので頼まない
+      if (!navigator.userAgent.includes('Firefox')) void navigator.storage?.persist?.().catch(() => {});
+    }
   };
 
-  const shown = daily ? (save.daily[today] ?? []) : results;
+  const shown = daily ? (save.daily[today] ?? NO_TRIALS) : results;
   const last = index === count - 1;
 
   return (
     <div className={`play ${dark ? 'dark' : ''}`}>
       <header className="play-head">
-        <button type="button" className="close" aria-label="やめる" onClick={() => go('')}>
+        <button type="button" className="close" aria-label="やめる" onClick={exit}>
           <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
             <path d="M5 5l14 14M19 5L5 19" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
           </svg>
@@ -121,6 +136,8 @@ export function Play({ kind, query }: Props) {
         seed={round.seed}
         intro={daily || index === 0}
         coach={trial || !save.trials.length}
+        pita={trial ? 0 : pitaCount(save, id)}
+        art={daily && <PrintView date={today} trials={shown} pressFrom={results.length ? index - 1 : undefined} />}
         onDark={setDark}
         onScored={scored}
         onNext={() => {

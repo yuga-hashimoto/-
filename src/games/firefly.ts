@@ -72,6 +72,7 @@ export const firefly: GameDef = {
     };
     return {
       dark: () => true,
+      busy: () => showAt > 0 && !asked,
       start: () => host.prompt(p.decoys.length ? '黄色いホタルだけ。タップで光ります' : 'タップするとホタルが光ります'),
       down(q) {
         if (showAt === 0) {

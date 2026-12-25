@@ -50,13 +50,104 @@ for (const day of ['2026-12-25', '2026-12-26']) {
     expect(s.trials).toHaveLength(5);
     expect(s.levels).toEqual({});
 
-    await page.getByRole('button', { name: 'わたしのトリセツを見る' }).click();
+    await expect(page.getByRole('img', { name: /の絵$/ })).toBeVisible();
+    await page.getByRole('button', { name: 'トリセツを見る' }).click();
     await expect(page.locator('.type-name')).toBeVisible();
     await page.getByRole('button', { name: 'あそぶ', exact: true }).click();
     await page.getByRole('button', { name: '結果を見る' }).click();
     await expect(page.locator('.result-score')).toContainText(`${mean}`);
   });
 }
+
+/** ほかのアプリに切りかえて、戻ってくる */
+const setHidden = (page: Page, hidden: boolean) =>
+  page.evaluate((h) => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (h ? 'hidden' : 'visible') });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
+
+test('開いたまま日付が変わっても、戻ってくればその日の問題になる', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-26T23:58:00'));
+  await skipIntro(page);
+  await page.goto('/');
+  await expect(page.getByText('第2回')).toBeVisible();
+  await setHidden(page, true);
+  await page.clock.setFixedTime(new Date('2026-12-27T07:30:00'));
+  await setHidden(page, false);
+  await expect(page.getByText('第3回')).toBeVisible();
+});
+
+test('計っている途中で画面をはなれたら、同じ問題をはじめからやり直せる', async ({ page }) => {
+  await skipIntro(page);
+  await page.goto('/#/play/clock');
+  // まだ始めていなければ、はなれても何も起きない
+  await page.getByRole('button', { name: 'はじめる' }).click();
+  await setHidden(page, true);
+  await setHidden(page, false);
+  await expect(page.locator('canvas')).toBeVisible();
+  await page.locator('canvas').click();
+  await expect(page.locator('.play')).toHaveClass(/dark/);
+  await setHidden(page, true);
+  await setHidden(page, false);
+  await expect(page.getByText('はじめからやり直します')).toBeVisible();
+  expect((await save(page)).trials ?? []).toEqual([]);
+  await playRound(page);
+  expect((await save(page)).trials).toHaveLength(1);
+});
+
+test('遊ばなかった日の絵を、作品集からあとで刷れる', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.clock.setFixedTime(new Date('2027-01-02T12:00:00'));
+  await skipIntro(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: '作品集', exact: true }).click();
+  await expect(page.getByRole('button', { name: /まだ刷っていない絵/ })).toHaveCount(2);
+  await expect(page.getByRole('button', { name: '次の月' })).toBeDisabled();
+  await page.getByRole('button', { name: '前の月' }).click();
+  await expect(page.getByRole('button', { name: /まだ刷っていない絵/ })).toHaveCount(7);
+  await page.getByRole('button', { name: /^12月25日/ }).click();
+  await playRound(page);
+  // やめると作品集へ戻り、とちゅうまでの絵が残っている
+  await page.getByRole('button', { name: 'やめる' }).click();
+  await page.getByRole('button', { name: '前の月' }).click();
+  await page.getByRole('button', { name: /^12月25日 とちゅう\(1\/5\)/ }).click();
+  for (let i = 0; i < 4; i++) await playRound(page);
+  await expect(page.getByRole('heading', { name: 'もみの木' })).toBeVisible();
+  const s = await save(page);
+  expect(Object.keys(s.daily)).toEqual(['2026-12-25']);
+  await page.getByRole('button', { name: '作品集へ' }).click();
+  await expect(page.getByText('刷り上がった絵は1枚')).toBeVisible();
+});
+
+test('先の日付や、ありえない日付のアドレスでは、きょうの問題になる', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-26T12:00:00'));
+  await skipIntro(page);
+  await page.goto('/#/play/daily/2027-05-05');
+  await playRound(page);
+  expect(Object.keys((await save(page)).daily)).toEqual(['2026-12-26']);
+});
+
+test('きょうの分を終えたら、ホームからもう1枚刷れる', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-27T12:00:00'));
+  await page.addInitScript(() => {
+    const t = ['clock', 'cups', 'color', 'cut', 'path'].map((g) => ({ g, gap: 3, ring: 8, score: 70, caught: true }));
+    localStorage.setItem('zuretore-save', JSON.stringify({ v: 1, onboarded: true, daily: { '2026-12-27': t, '2026-12-26': t } }));
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'もう1枚刷る(第1回)' }).click();
+  await expect(page.getByRole('button', { name: 'はじめる' })).toBeVisible();
+  expect(page.url()).toContain('2026-12-25');
+});
+
+test('画面が作れなくなっても、真っ白にならず開きなおせる', async ({ page }) => {
+  page.removeAllListeners('pageerror');
+  await skipIntro(page);
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = () => null;
+  });
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: '開きなおす' })).toBeVisible();
+});
 
 test('れんしゅうは、続けて遊ぶとレベルが動く', async ({ page }) => {
   await skipIntro(page);
@@ -116,6 +207,28 @@ test('一度ひらけば、オフラインでも動く', async ({ page, context,
   await playRound(page);
 });
 
+test('毎日のお知らせは、アプリ版の設定にだけ出て、はじめは切ってある', async ({ page, context, browserName }) => {
+  test.skip(browserName !== 'chromium', '通知の許可は Chromium だけで扱える');
+  await skipIntro(page);
+  await page.goto('/#/settings');
+  await expect(page.getByRole('switch')).toHaveCount(3);
+
+  // アプリ版のふりをする(プラグインはブラウザ用の実装で動く)
+  await page.addInitScript(() => Object.assign(window, { CapacitorCustomPlatform: { name: 'test', plugins: {} } }));
+  await page.reload();
+  const toggle = page.getByRole('switch', { name: /毎日のお知らせ/ });
+  await expect(toggle).not.toBeChecked();
+  await context.grantPermissions(['notifications']);
+  await toggle.click();
+  await expect(toggle).toBeChecked();
+  await page.getByLabel('知らせる時刻').fill('07:30');
+  await page.screenshot({ path: `screens/${test.info().project.name}/settings-reminder.png` });
+  expect((await save(page)).settings.reminder).toBe('07:30');
+  await toggle.click();
+  await expect(page.getByLabel('知らせる時刻')).toHaveCount(0);
+  expect((await save(page)).settings.reminder).toBeNull();
+});
+
 test('結果のシェアは、共有できない環境ではコピーになり、答えを含まない', async ({ page, context, browserName }) => {
   test.skip(browserName !== 'chromium', 'クリップボードの許可は Chromium だけで扱える');
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -127,7 +240,7 @@ test('結果のシェアは、共有できない環境ではコピーになり�
     Object.defineProperty(navigator, 'canShare', { value: undefined });
   });
   await page.goto('/#/play/daily');
-  await page.getByRole('button', { name: '結果をシェア' }).click();
+  await page.getByRole('button', { name: '絵をシェア' }).click();
   await expect(page.getByText('結果をコピーしました')).toBeVisible();
   const text = await page.evaluate(() => navigator.clipboard.readText());
   expect(text).toContain('ピタリ度60');

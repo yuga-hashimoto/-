@@ -97,6 +97,7 @@ export const rhythm: GameDef = {
     };
     return {
       dark: () => false,
+      busy: () => state() === 'cue' || taps.length > 0,
       multi: true,
       start: () => host.prompt('タップするとリズムが流れます'),
       down: tap,

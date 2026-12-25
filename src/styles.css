@@ -204,7 +204,7 @@ small {
   bottom: 0;
   z-index: 2;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   background: var(--paper);
   border-top: 2px solid var(--ink);
   padding-bottom: var(--bottom);
@@ -248,6 +248,28 @@ small {
   font-weight: 400;
   font-size: 26px;
 }
+.print {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  background: var(--sheet);
+}
+.today-print {
+  display: block;
+  width: min(100%, 36dvh);
+  margin: 12px auto 0;
+}
+.today-print:active {
+  transform: scale(0.98);
+}
+.today-note {
+  margin: 12px 0 0;
+  font-size: 14px;
+  color: var(--soft);
+}
+.today-note + .btn-quiet {
+  margin-top: 14px;
+}
 .today-title span {
   font-size: 14px;
   color: var(--soft);
@@ -255,7 +277,7 @@ small {
 .today-row {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  margin: 16px 0 20px;
+  margin: 12px 0 18px;
 }
 .today-row li {
   display: grid;
@@ -273,6 +295,7 @@ small {
   grid-template-columns: 1fr auto;
   align-items: center;
   gap: 10px 12px;
+  margin-top: 14px;
 }
 .today-done p {
   font-weight: 700;
@@ -280,10 +303,6 @@ small {
 .today-done b {
   margin-left: 6px;
   font: 400 40px/1 var(--display);
-}
-.today-done small {
-  grid-column: 1 / -1;
-  color: var(--soft);
 }
 
 .game-grid {
@@ -337,6 +356,66 @@ small {
   display: block;
   height: 100%;
   background: var(--blue);
+}
+
+/* 作品集 */
+.month {
+  display: grid;
+  grid-template-columns: 48px 1fr 48px;
+  align-items: center;
+  margin: 0 -12px 12px;
+  text-align: center;
+}
+.month h2 {
+  font: 400 20px/1.3 var(--display);
+}
+.month button {
+  height: 48px;
+  display: grid;
+  place-items: center;
+}
+.month button:disabled {
+  color: var(--line);
+  cursor: default;
+}
+.print-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 16px 12px;
+}
+.print-grid button {
+  width: 100%;
+  text-align: left;
+}
+.print-grid button:active {
+  transform: scale(0.97);
+}
+.print-grid .print {
+  border-radius: 4px;
+}
+.print-grid .blank {
+  outline: 2px dashed var(--line);
+  outline-offset: -2px;
+}
+.print-grid span {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--soft);
+}
+.print-grid b {
+  font-size: 15px;
+  color: var(--ink);
+}
+.under {
+  margin: 20px 0 0;
+}
+
+/* 画面が作れなかったとき */
+.crash {
+  justify-content: center;
 }
 
 /* はじめて */
@@ -548,6 +627,15 @@ small {
 .grade {
   font: 400 24px/1.3 var(--display);
 }
+.grade small {
+  margin-left: 10px;
+  padding: 2px 8px;
+  font: 700 13px/1.4 'BIZ', sans-serif;
+  vertical-align: 3px;
+  color: var(--ink);
+  background: var(--yellow);
+  border-radius: 6px;
+}
 .points {
   font-size: 14px;
 }
@@ -590,13 +678,29 @@ small {
   justify-content: center;
   align-items: flex-start;
 }
+.intro .print {
+  width: min(100%, 38dvh);
+  align-self: center;
+}
+.intro-title {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 24px;
+}
 .intro .sense {
-  margin-top: 28px;
   font-size: 15px;
   color: var(--soft);
 }
+.dark .intro .sense {
+  color: var(--night-soft);
+}
 .intro h2 {
-  font: 400 38px/1.3 var(--display);
+  font: 400 34px/1.3 var(--display);
+}
+.intro .paused {
+  margin-top: 16px;
+  font-weight: 700;
 }
 .intro .how {
   margin-top: 14px;
@@ -610,7 +714,7 @@ small {
   font-weight: 700;
 }
 .intro .btn {
-  margin-top: 36px;
+  margin-top: 28px;
 }
 
 /* 結果 */
@@ -637,6 +741,47 @@ small {
 .result-score .logo {
   font-size: 136px;
   line-height: 0.95;
+}
+.result > .print {
+  margin: 8px 0 12px;
+}
+.result-print {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+.result-print h1 {
+  font: 400 28px/1.3 var(--display);
+}
+.result-print p {
+  font-weight: 700;
+}
+.result-print .result-score {
+  flex: none;
+  gap: 12px;
+  margin: 0;
+}
+.result-print .result-score small {
+  order: 0;
+  font-size: 14px;
+}
+.result-print .result-score .logo {
+  font-size: 64px;
+}
+.usual {
+  font-size: 15px;
+  color: var(--soft);
+}
+.usual b {
+  margin-left: 8px;
+  padding: 2px 8px;
+  color: var(--ink);
+  background: var(--yellow);
+  border-radius: 6px;
+}
+.result-list {
+  margin-top: 16px;
 }
 .result-list li {
   display: grid;
@@ -666,8 +811,15 @@ small {
   display: block;
 }
 .result-level {
-  margin-top: 14px;
-  font-weight: 700;
+  margin-top: 8px;
+}
+.result-level > b {
+  font: 400 22px/1.4 var(--display);
+}
+.result-level p {
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--soft);
 }
 .result-actions {
   display: grid;
@@ -844,7 +996,19 @@ small {
   color: var(--soft);
   line-height: 1.5;
 }
-.switches input {
+.switches .time {
+  padding: 10px 0 14px 16px;
+}
+.switches .time input {
+  min-width: 112px;
+  min-height: 44px;
+  padding: 6px 12px;
+  font-weight: 700;
+  background: var(--sheet);
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+}
+.switches [role='switch'] {
   appearance: none;
   -webkit-appearance: none;
   position: relative;
@@ -855,7 +1019,7 @@ small {
   cursor: pointer;
   transition: background 0.15s;
 }
-.switches input::after {
+.switches [role='switch']::after {
   content: '';
   position: absolute;
   inset: 4px auto 4px 4px;
@@ -864,10 +1028,10 @@ small {
   background: var(--sheet);
   transition: transform 0.15s;
 }
-.switches input:checked {
+.switches [role='switch']:checked {
   background: var(--blue);
 }
-.switches input:checked::after {
+.switches [role='switch']:checked::after {
   transform: translateX(24px);
 }
 .about p {
@@ -903,6 +1067,35 @@ small {
   .intro .game-icon {
     width: 104px;
     height: 104px;
+  }
+}
+
+/* 小さな端末でも、「はじめる」がスクロールせずに押せるようにする */
+@media (max-height: 740px) {
+  .shell main {
+    padding-top: calc(var(--top) + 16px);
+    gap: 22px;
+  }
+  .home-head p {
+    margin-top: 8px;
+    font-size: 14px;
+  }
+  .today {
+    padding-block: 14px 18px;
+  }
+  .today-print {
+    width: 25dvh;
+    margin-top: 4px;
+  }
+  .today-note {
+    margin-top: 6px;
+    font-size: 13px;
+  }
+  .today-row {
+    margin: 8px 0 12px;
+  }
+  .intro .print {
+    width: min(100%, 32dvh);
   }
 }
 

@@ -118,6 +118,7 @@ export const path: GameDef = {
     };
     return {
       dark: () => true,
+      busy: () => showAt > 0 && !asked,
       start: () => host.prompt('タップすると道が光ります'),
       down(q) {
         if (showAt === 0) {

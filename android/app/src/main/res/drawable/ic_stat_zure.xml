@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 通知のアイコン。自信の輪の中で、2つの版がすこしズレている -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="2" android:pathData="M12,2.5a9.5,9.5 0 1,0 0,19a9.5,9.5 0 1,0 0,-19z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M10,6.5a4,4 0 1,0 0,8a4,4 0 1,0 0,-8z" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="1.6" android:pathData="M14,9.5a4,4 0 1,0 0,8a4,4 0 1,0 0,-8z" />
+</vector>

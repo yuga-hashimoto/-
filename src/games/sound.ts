@@ -99,6 +99,7 @@ export const sound: GameDef = {
     const line = () => filled().map((y, i) => toPt(i / (COLS - 1), y));
     return {
       dark: () => false,
+      busy: playing,
       start() {
         host.prompt('画面をタップすると音が鳴ります');
         actions();

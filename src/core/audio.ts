@@ -52,6 +52,11 @@ export const sfx = {
     osc.frequency.setValueAtTime(190, ctx!.currentTime);
     osc.frequency.exponentialRampToValueAtTime(70, ctx!.currentTime + 0.12);
   },
+  /** 版が紙に当たる音。1枚ごとに少しずつ高くなる */
+  press: (n: number) => {
+    sfx.thump();
+    tone(392 * 2 ** ([0, 2, 4, 7, 12][Math.min(n, 5) - 1] / 12), 0.3, 0.2);
+  },
   chime: () => {
     tone(880, 0.35, 0.22, 'sine');
     tone(1320, 0.5, 0.14, 'sine', 0.05);

@@ -20,6 +20,21 @@ export function dayNumber(key: string): number {
   return Math.round((Date.UTC(y, m - 1, d) - EPOCH) / DAY) + 1;
 }
 
+export function dateLabel(key: string): string {
+  const [, m, d] = key.split('-').map(Number);
+  return `${m}月${d}日`;
+}
+
+/** key から n 日ずらした日付 */
+export function addDays(key: string, n: number): string {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}
+
+/** 遊べる日か。第1回からきょうまで */
+export const isPlayable = (key: string, today: string): boolean =>
+  /^\d{4}-\d\d-\d\d$/.test(key) && addDays(key, 0) === key && key <= today && (key === today || dayNumber(key) >= 1);
+
 /** 2日で10種をひとまわりする。前半5種・後半5種に分けるので、同じ日に重複しない */
 export function dailyGames(key: string, excluded: readonly GameId[] = []): GameId[] {
   const n = dayNumber(key);

@@ -37,6 +37,8 @@ export interface Verdict {
 export interface Scene {
   /** いま夜の画面か(まわりの色も合わせる) */
   dark(): boolean;
+  /** 見せている・計っている最中か。このとき画面が隠れたら、公平にならないのではじめからやり直す */
+  busy?(): boolean;
   /** 2本の指で同時にさわるゲームか */
   multi?: boolean;
   start(): void;

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { gapChord, sfx } from '../core/audio';
 import { buzzGap } from '../core/haptics';
 import { Rng } from '../core/rng';
@@ -19,6 +19,10 @@ interface Props {
   intro: boolean;
   /** はじめての人向けに、輪の説明をくわしくする */
   coach: boolean;
+  /** このゲームの「ピタリ!」の通算。0 なら出さない */
+  pita: number;
+  /** あそびかたの札の上に出す、刷りかけの絵 */
+  art?: ReactNode;
   onDark(d: boolean): void;
   /** 種明かしと同時に記録する。ここで閉じてもやり直せないように */
   onScored(r: RoundResult): void;
@@ -26,7 +30,7 @@ interface Props {
   nextLabel: string;
 }
 
-export function Round({ def, level, seed, intro, coach, onDark, onScored, onNext, nextLabel }: Props) {
+export function Round({ def, level, seed, intro, coach, pita, art, onDark, onScored, onNext, nextLabel }: Props) {
   const [phase, setPhase] = useState<Phase | 'intro'>(intro ? 'intro' : 'play');
   const [prompt, setPrompt] = useState('');
   const [actions, setActions] = useState<Action[]>([]);
@@ -34,6 +38,8 @@ export function Round({ def, level, seed, intro, coach, onDark, onScored, onNext
   const [ring, setRing] = useState(max);
   const [result, setResult] = useState<(Score & Verdict) | null>(null);
   const [open, setOpen] = useState(false);
+  // 中断のたびに増やし、同じ問題をはじめから作りなおす
+  const [attempt, setAttempt] = useState(0);
   const submitted = useRef(false);
   const panel = useRef<HTMLDivElement>(null);
 
@@ -50,7 +56,7 @@ export function Round({ def, level, seed, intro, coach, onDark, onScored, onNext
           setPhase('ring');
         },
       }),
-    [def, seed, level],
+    [def, seed, level, attempt],
   );
 
   const started = phase !== 'intro';
@@ -69,6 +75,19 @@ export function Round({ def, level, seed, intro, coach, onDark, onScored, onNext
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
   }, [phase, scene]);
+
+  useEffect(() => {
+    if (phase !== 'play') return;
+    const hidden = () => {
+      if (document.visibilityState !== 'hidden' || !scene.busy?.()) return;
+      setActions([]);
+      setAttempt((n) => n + 1);
+      setPhase('intro');
+      onDark(false);
+    };
+    document.addEventListener('visibilitychange', hidden);
+    return () => document.removeEventListener('visibilitychange', hidden);
+  }, [phase, scene, onDark]);
 
   const setR = (r: number) => setRing(Math.min(max, Math.max(def.tol * 0.1, r)));
 
@@ -98,11 +117,21 @@ export function Round({ def, level, seed, intro, coach, onDark, onScored, onNext
     const twist = twistAt(def, level);
     return (
       <div className="intro">
-        <GameIcon id={def.id} size={148} shift={2} />
-        <p className="sense">{def.sense}</p>
-        <h2>{def.name}</h2>
+        {art || <GameIcon id={def.id} size={148} shift={2} />}
+        <div className="intro-title">
+          {art && <GameIcon id={def.id} size={60} shift={2} />}
+          <div>
+            <p className="sense">{def.sense}</p>
+            <h2>{def.name}</h2>
+          </div>
+        </div>
         <p className="how">{def.how}</p>
         {twist && <p className="twist">{twist.label}</p>}
+        {attempt > 0 && (
+          <p className="paused" role="status">
+            とちゅうで画面をはなれたので、この問題をはじめからやり直します。
+          </p>
+        )}
         <Btn
           className="wide"
           autoFocus
@@ -116,6 +145,8 @@ export function Round({ def, level, seed, intro, coach, onDark, onScored, onNext
       </div>
     );
   }
+
+  const grade = gradeOf(result?.gap ?? 0, def.tol);
 
   return (
     <>
@@ -163,7 +194,10 @@ export function Round({ def, level, seed, intro, coach, onDark, onScored, onNext
         {phase === 'reveal' && result && (
           <div className={`verdict ${open ? 'open' : ''}`} aria-live="polite" ref={panel}>
             <div className="verdict-top">
-              <b className="grade">{GRADE_LABEL[gradeOf(result.gap, def.tol)]}</b>
+              <b className="grade">
+                {GRADE_LABEL[grade]}
+                {grade === 'pita' && pita > 0 && <small>通算{pita}回目</small>}
+              </b>
               <span className="points">
                 <b>{result.total}</b>点
               </span>

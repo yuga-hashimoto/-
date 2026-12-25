@@ -112,6 +112,7 @@ export const ghost: GameDef = {
     const actions = () => host.actions([{ label: 'ここに決める', primary: true, disabled: !you, run: () => host.submit() }]);
     return {
       dark: () => false,
+      busy: () => startAt > 0 && !stopped,
       start: () => host.prompt(two ? '丸と四角、どちらを聞かれるかは後で。タップで開始' : 'タップするとボールが動きます'),
       down(q) {
         if (startAt === 0) {

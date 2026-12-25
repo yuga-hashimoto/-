@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { GAME_IDS } from '../games/ids';
-import { DAILY_COUNT, dailyGames, dailySeed, dateKey, dayNumber } from './daily';
+import { DAILY_COUNT, addDays, dailyGames, dailySeed, dateKey, dayNumber, isPlayable } from './daily';
+import { averageOf, pitaCount, ringComment, unprintedDay, usualDaily, usualScore, weakest } from './records';
+import { reminderTimes } from './reminder';
 import { Rng } from './rng';
 import { LEVEL_MAX, LEVEL_MIN, RING_MAX, gradeOf, nextLevel, scoreTrial } from './scoring';
 import { confidenceOf, progress, summarize, type Trial } from './stats';
-import { appendTrial, emptySave, excludedGames, parseSave } from './store';
+import { appendTrial, emptySave, excludedGames, parseSave, type DailyTrial, type Save } from './store';
 
 const trial = (o: Partial<Trial> = {}): Trial => ({ g: 'clock', at: 0, gap: 5, bias: 5, ring: 8, score: 60, lv: 1, m: 'practice', ...o });
 
@@ -116,9 +118,20 @@ describe('保存', () => {
     expect(parseSave('{"v":99}')).toEqual(emptySave());
   });
 
+  it('読めない記録だけを捨てて、残りは活かす', () => {
+    const good = trial();
+    const s = parseSave(
+      JSON.stringify({ v: 1, trials: [good, { g: 'なぞ', gap: 1 }, null, { ...good, gap: null }], daily: { '2026-12-25': five(50), '2026-12-26': 3, '2026-12-27': [{}], x: [] } }),
+    );
+    expect(s.trials).toEqual([good]);
+    expect(Object.keys(s.daily)).toEqual(['2026-12-25']);
+    expect(parseSave(JSON.stringify({ v: 1, daily: null })).daily).toEqual({});
+  });
+
   it('あとから増えた設定項目は、初期値で補う', () => {
     const s = parseSave(JSON.stringify({ v: 1, onboarded: true, settings: { sound: false } }));
-    expect(s.settings).toEqual({ sound: false, haptics: true, skipColor: false });
+    expect(s.settings).toEqual({ sound: false, haptics: true, skipColor: false, reminder: null });
+    expect(s.pita).toEqual({});
     expect(s.trials).toEqual([]);
     expect(excludedGames(s.settings)).toEqual(['sound']);
   });
@@ -131,5 +144,84 @@ describe('保存', () => {
     expect(mine.slice(0, 11)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 40]);
     expect(mine.at(-1)).toBe(229);
     expect(t.filter((x) => x.g === 'cut')).toHaveLength(1);
+  });
+});
+
+const five = (score: number): DailyTrial[] => Array.from({ length: 5 }, () => ({ g: 'clock', gap: 5, ring: 8, score, caught: true }));
+const saved = (o: Partial<Save>): Save => ({ ...emptySave(), ...o });
+
+describe('前の日の絵', () => {
+  it('遊べるのは第1回からきょうまで。ありえない日付は受けつけない', () => {
+    expect(isPlayable('2026-12-25', '2027-01-03')).toBe(true);
+    expect(isPlayable('2027-01-03', '2027-01-03')).toBe(true);
+    for (const bad of ['2026-12-24', '2027-01-04', '2027-02-30', 'x', '2026-12-25T00']) expect(isPlayable(bad, '2027-01-03')).toBe(false);
+  });
+
+  it('月と年をまたいで日付をずらせる', () => {
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
+    expect(addDays('2027-03-01', -1)).toBe('2027-02-28');
+  });
+
+  it('まだ刷っていない、いちばん新しい日をすすめる', () => {
+    const daily = { '2026-12-27': five(50), '2026-12-26': five(50).slice(0, 2) };
+    expect(unprintedDay(saved({ daily }), '2026-12-28')).toBe('2026-12-26');
+    expect(unprintedDay(saved({}), '2026-12-25')).toBeNull();
+  });
+});
+
+describe('いつもの自分とくらべる', () => {
+  it('ピタリの通算は、数えはじめる前の記録も引きつぐ', () => {
+    const trials = [trial({ gap: 1 }), trial({ gap: 2 }), trial({ gap: 3 }), trial({ g: 'cut', gap: 0.1 })];
+    expect(pitaCount(saved({ trials }), 'clock')).toBe(2);
+    expect(pitaCount(saved({ trials, pita: { clock: 9 } }), 'clock')).toBe(9);
+  });
+
+  it('いま遊んだ5問は、いつもの点にふくめない', () => {
+    const before = Array.from({ length: 6 }, () => trial({ score: 40 }));
+    const now = Array.from({ length: 5 }, () => trial({ score: 100 }));
+    expect(usualScore(saved({ trials: [...before, ...now] }), 'clock', 5)).toBe(40);
+    expect(usualScore(saved({ trials: now }), 'clock', 5)).toBeNull();
+  });
+
+  it('きょうの5問は、ほかの日が3枚たまってから、途中の日を除いてくらべる', () => {
+    const daily: Save['daily'] = { '2026-12-25': five(40), '2026-12-26': five(50), '2026-12-28': five(99) };
+    expect(usualDaily(saved({ daily }), '2026-12-28')).toBeNull();
+    daily['2026-12-27'] = five(60);
+    daily['2026-12-29'] = five(0).slice(0, 3);
+    expect(usualDaily(saved({ daily }), '2026-12-28')).toBe(50);
+    expect(averageOf([])).toBe(0);
+  });
+
+  it('次のれんしゅうには、目安に対していちばんズレたゲームをすすめる', () => {
+    // まっぷたつは目安が小さいので、同じズレでも重い
+    expect(weakest([{ g: 'clock', gap: 9 }, { g: 'cut', gap: 8 }, { g: 'sound', gap: 10 }])).toBe('cut');
+  });
+});
+
+describe('輪へのひとこと', () => {
+  const rounds = (gap: number, ring: number) => Array.from({ length: 5 }, () => ({ g: 'clock' as const, gap, ring, caught: gap <= ring }));
+
+  it('ちぢめていない輪を、じょうずとは言わない', () => {
+    expect(ringComment(rounds(18, 30))).toContain('もっと自分を信じていい');
+    expect(ringComment(rounds(2, 12))).toContain('もっと自分を信じていい');
+    expect(ringComment(rounds(6, 10))).toContain('じょうず');
+    expect(ringComment(rounds(12, 5))).toContain('疑ってみて');
+  });
+});
+
+describe('お知らせ', () => {
+  const on = (daily: Save['daily'] = {}) => saved({ daily, settings: { ...emptySave().settings, reminder: '20:00' } });
+
+  it('はじめは切ってある', () => {
+    expect(reminderTimes(emptySave(), new Date(2026, 11, 26, 9))).toEqual([]);
+  });
+
+  it('過ぎた時刻と、もう刷った日は知らせない。2週間で止まる', () => {
+    const morning = reminderTimes(on(), new Date(2026, 11, 26, 9));
+    expect(morning).toHaveLength(14);
+    expect(morning[0]).toEqual(new Date(2026, 11, 26, 20));
+    expect(morning.at(-1)).toEqual(new Date(2027, 0, 8, 20));
+    expect(reminderTimes(on(), new Date(2026, 11, 26, 21))[0]).toEqual(new Date(2026, 11, 27, 20));
+    expect(reminderTimes(on({ '2026-12-26': five(50) }), new Date(2026, 11, 26, 9))[0]).toEqual(new Date(2026, 11, 27, 20));
   });
 });

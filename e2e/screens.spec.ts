@@ -16,7 +16,7 @@ const flaws = (page: Page) =>
       range.selectNodeContents(n);
       for (const rect of range.getClientRects()) text.push({ rect, words: n.textContent!.trim() });
     }
-    for (const svg of document.querySelectorAll('svg')) {
+    for (const svg of document.querySelectorAll('svg, canvas.print')) {
       const a = svg.getBoundingClientRect();
       if (a.left < -1 || a.right > innerWidth + 1) found.push(`図がはみ出している: ${svg.outerHTML.slice(0, 80)}`);
       for (const { rect: b, words } of text) {
@@ -46,10 +46,25 @@ test('どの画面も、図と文字が重ならず、横にはみ出さない',
     localStorage.setItem('zuretore-save', JSON.stringify({ v: 1, onboarded: true, trials }));
   }, GAME_IDS);
   await page.reload();
-  for (const [name, tab] of [['home', 'あそぶ'], ['manual', 'トリセツ'], ['settings', '設定']]) {
+  for (const [name, tab] of [['home', 'あそぶ'], ['prints', '作品集'], ['manual', 'トリセツ'], ['settings', '設定']]) {
     await page.getByRole('button', { name: tab, exact: true }).click();
     await look(page, name);
   }
+});
+
+test('小さな端末でも、はじめるボタンがスクロールせずに押せる', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.addInitScript(() => localStorage.setItem('zuretore-save', JSON.stringify({ v: 1, onboarded: true })));
+  await page.goto('/');
+  const start = page.getByRole('button', { name: /^はじめる/ });
+  // 下のタブに隠れていないことも確かめる
+  const [button, nav] = [(await start.boundingBox())!, (await page.locator('nav').boundingBox())!];
+  expect(button.y + button.height).toBeLessThanOrEqual(nav.y);
+  await look(page, 'home-small');
+  await start.click();
+  await expect(page.locator('.intro')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'はじめる', exact: true })).toBeInViewport({ ratio: 1 });
+  await look(page, 'intro-small');
 });
 
 for (const id of GAME_IDS) {

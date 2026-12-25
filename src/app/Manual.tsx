@@ -1,4 +1,5 @@
 import { MIN_TRIALS, progress, summarize, type Confidence, type Trial } from '../core/stats';
+import { pitaCount } from '../core/records';
 import { RING_MAX } from '../core/scoring';
 import { useSave } from '../core/store';
 import { GAMES } from '../games';
@@ -110,6 +111,10 @@ export function Manual() {
                     <div>
                       <dt>輪の中</dt>
                       <dd>{Math.round(s.capture * 100)}%</dd>
+                    </div>
+                    <div>
+                      <dt>ピタリ!</dt>
+                      <dd>{pitaCount(save, id)}回</dd>
                     </div>
                     <div>
                       <dt>はじめの頃とくらべて</dt>

@@ -132,6 +132,7 @@ export const cups: GameDef = {
 
     return {
       dark: () => false,
+      busy: () => startAt > 0 && !done(),
       multi: true,
       start: () => host.prompt('タップすると水が出ます。点線が満杯'),
       down(q) {
