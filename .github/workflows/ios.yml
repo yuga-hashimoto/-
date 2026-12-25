@@ -1,0 +1,42 @@
+name: iOS
+
+# ci.yml(PR のとき)と release.yml(main に入ったとき)から呼ばれる
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    name: ビルドと起動確認
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npm run sync ios
+      - name: ビルド(シミュレーター用と、未署名の実機用)
+        run: |
+          v=$(node -p "require('./package.json').version")
+          mkdir out
+          for sdk in iphonesimulator iphoneos; do
+            xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk $sdk \
+              -derivedDataPath "$RUNNER_TEMP/dd" MARKETING_VERSION="$v" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+              CODE_SIGNING_ALLOWED=NO -quiet build
+          done
+          products="$RUNNER_TEMP/dd/Build/Products"
+          mkdir Payload
+          cp -R "$products/Release-iphoneos/App.app" Payload/
+          zip -qry "out/zuretore-$v-ios-unsigned.ipa" Payload
+          (cd "$products/Release-iphonesimulator" && zip -qry "$GITHUB_WORKSPACE/out/zuretore-$v-ios-simulator.zip" App.app)
+          echo "SIM_APP=$products/Release-iphonesimulator/App.app" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v7
+        with: { name: ios-app, path: out, if-no-files-found: error, overwrite: true }
+      - name: シミュレーターで起動を確かめる
+        run: bash scripts/smoke-ios.sh "$SIM_APP"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: smoke-ios, path: smoke, if-no-files-found: ignore, overwrite: true }
