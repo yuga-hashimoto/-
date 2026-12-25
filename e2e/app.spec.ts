@@ -207,6 +207,20 @@ test('一度ひらけば、オフラインでも動く', async ({ page, context,
   await playRound(page);
 });
 
+test('振動の設定は、振動できる端末にだけ出る。ほかの端末の説明は見せない', async ({ page }) => {
+  await skipIntro(page);
+  await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'vibrate', { configurable: true, value: () => true }));
+  await page.goto('/#/settings');
+  await expect(page.getByRole('switch', { name: '振動', exact: true })).toBeVisible();
+  await expect(page.locator('main')).not.toContainText(/iPhone|Android/);
+
+  await page.addInitScript(() => delete (Navigator.prototype as { vibrate?: unknown }).vibrate);
+  await page.reload();
+  await expect(page.getByRole('switch', { name: /^音/ })).toBeVisible();
+  await expect(page.getByRole('switch', { name: '振動', exact: true })).toHaveCount(0);
+  await expect(page.locator('main')).not.toContainText(/iPhone|Android/);
+});
+
 test('毎日のお知らせは、アプリ版の設定にだけ出て、はじめは切ってある', async ({ page, context, browserName }) => {
   test.skip(browserName !== 'chromium', '通知の許可は Chromium だけで扱える');
   await skipIntro(page);

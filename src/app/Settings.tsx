@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Capacitor } from '@capacitor/core';
-import { buzz } from '../core/haptics';
+import { buzz, canBuzz } from '../core/haptics';
 import { sfx } from '../core/audio';
 import { askReminder, canRemind, syncReminder } from '../core/reminder';
 import { emptySave, update, useSave } from '../core/store';
@@ -8,9 +8,10 @@ import { Btn, Shell } from './ui';
 
 type Switch = 'sound' | 'haptics' | 'skipColor';
 
-const ITEMS: { key: Switch; label: string; text: string }[] = [
+const ITEMS: { key: Switch; label: string; text?: string }[] = [
   { key: 'sound', label: '音', text: 'オフにすると、日替わりから「音スケッチ」が外れます' },
-  { key: 'haptics', label: '振動', text: 'iPhoneのブラウザ版は、振動に対応していません' },
+  // 効かない端末では、説明を添えるのではなく設定ごと出さない
+  ...(canBuzz ? [{ key: 'haptics', label: '振動' } as const] : []),
   { key: 'skipColor', label: '色のゲームを外す', text: '色の見分けがむずかしい人向け。日替わりに出なくなります' },
 ];
 
@@ -70,7 +71,7 @@ export function Settings() {
             <label>
               <span>
                 <b>{label}</b>
-                <small>{text}</small>
+                {text && <small>{text}</small>}
               </span>
               <input
                 type="checkbox"
